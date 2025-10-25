@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UAE Climate & Urban Data Map</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+        }
+        #container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        #header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        #subtitle {
+            color: #666;
+            font-size: 14px;
+        }
+        #map {
+            flex: 1;
+            width: 100%;
+        }
+        .info-panel {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .info-panel h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 22px;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+        .info-panel h3 {
+            color: #764ba2;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+        .data-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .data-card strong {
+            display: block;
+            color: #333;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .data-card .value {
+            color: #667eea;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .data-card .unit {
+            color: #666;
+            font-size: 12px;
+        }
+        .month-data {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 5px 0;
+        }
+        .warning-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+        .info-box {
+            background: #d1ecf1;
+            border-left: 4px solid #17a2b8;
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+        .alert-box {
+            background: #f8d7da;
+            border-left: 4px solid #dc3545;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .alert-box:hover {
+            background: #f5c6cb;
+            transform: translateX(5px);
+        }
+        .alert-box strong {
+            color: #721c24;
+            font-size: 16px;
+            display: block;
+            margin-bottom: 8px;
+        }
+        .alert-box p {
+            color: #721c24;
+            margin: 5px 0;
+        }
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+            justify-content: center;
+        }
+        .nav-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .nav-btn:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .nav-btn.active {
+            background: #764ba2;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .nav-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .page-content {
+            display: none;
+        }
+        .page-content.active {
+            display: block;
+        }
+        .leaflet-popup-content {
+            margin: 15px;
+            min-width: 200px;
+        }
+        .popup-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .popup-link {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 5px;
+            text-decoration: none;
+            margin-top: 10px;
+            transition: background 0.3s;
+        }
+        .popup-link:hover {
+            background: #764ba2;
+        }
+        .legend {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .legend h4 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+        }
+        .legend-color {
+            width: 30px;
+            height: 20px;
+            margin-right: 10px;
+            border-radius: 3px;
+        }
+        .challenge-item {
+            background: #fff;
+            border-left: 4px solid #dc3545;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .challenge-item h4 {
+            color: #dc3545;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        .challenge-item p {
+            color: #333;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="header">
+            <h1>🌡️ UAE Climate & Urban Heat Data Explorer</h1>
+            <div id="subtitle">Interactive map showing temperature, humidity, solar radiation, cooling demand & urban heat island effects by emirate</div>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script>
+        // Emirate climate and urban data
+        const emiratesData = {
+            'Abu Dhabi': {
+                coords: [24.4539, 54.3773],
+                population: 3789860,
+                area: 67340,
+                density: 56,
+                urbanPercent: 85,
+                climate: {
+                    tempJan: { max: 24, min: 14, mean: 19 },
+                    tempJuly: { max: 42, min: 31, mean: 36.5 },
+                    annualMean: 28.2,
+                    wetBulbJuly: 32,
+                    humidity: { winter: 65, summer: 55 },
+                    rainfall: 78,
+                    sunshineHours: 3350
+                },
+                solar: {
+                    ghi: 2050,
+                    ghiSummer: 7.2,
+                    potential: 'Excellent - among world\'s highest'
+                },
+                cooling: {
+                    cdd23: 4850,
+                    cdd18: 5980,
+                    energyIntensity: 165,
+                    peakLoad: 'July-August, 40+ kWh/m²/month'
+                },
+                uhi: {
+                    type: 'Urban Cool Island (day) / Heat Island (night)',
+                    dayEffect: -2,
+                    nightEffect: 2,
+                    notes: 'Coastal mangroves provide 5°C cooling effect. Desert periphery heats faster than urban core during day.'
+                },
+                waterEnergy: {
+                    desalination: 'Major hub - 42% of UAE capacity',
+                    nexus: 'High interdependency'
+                },
+                buildingEnergyShare: '70-75%',
+                challenges: [
+                    {
+                        title: '🏢 Glass Tower Epidemic',
+                        description: 'Numerous high-rise buildings with extensive glass façades create massive solar heat gain. Single-glazed or poorly specified glass allows shortwave radiation to penetrate, converting to heat inside. This forces constant AC operation year-round, with some towers consuming over 200 kWh/m²/year for cooling alone.'
+                    },
+                    {
+                        title: '🏗️ Dense Urban Canyons',
+                        description: 'Tall buildings trap heat and block natural ventilation. Heat radiates from buildings to adjacent structures, creating microclimatic hotspots that increase cooling loads by 15-25% compared to isolated buildings. Street-level temperatures can be 5-8°C higher than open areas.'
+                    },
+                    {
+                        title: '🌵 Water-Energy Nexus in Landscaping',
+                        description: 'Lush landscaping and golf courses require energy-intensive desalinated water for irrigation. Conventional turfgrass demands 6-8x more water than native xeriscaping, indirectly increasing energy consumption by 3-4 kWh per m³ of water produced.'
+                    },
+                    {
+                        title: '🏘️ Villa Sprawl',
+                        description: 'Low-density residential sprawl with poor envelope performance. Typical villas have inadequate insulation (R-value <2), reflective roofs without proper ventilation, and oversized single-zone AC systems running inefficiently at partial loads most of the time.'
+                    },
+                    {
+                        title: '🔥 Dark Surfaces & Heat Absorption',
+                        description: 'Asphalt roads, dark roofing, and concrete pavements absorb 80-95% of solar radiation, raising surface temperatures to 65-75°C in summer. This stored heat radiates at night, preventing natural cooling and extending AC runtime by 2-4 hours beyond sunset.'
+                    }
+                ]
+            },
+            'Dubai': {
+                coords: [25.2048, 55.2708],
+                population: 3810000,
+                area: 4114,
+                density: 926,
+                urbanPercent: 95,
+                climate: {
+                    tempJan: { max: 24, min: 14, mean: 19.4 },
+                    tempJuly: { max: 41, min: 30, mean: 35.7 },
+                    annualMean: 28.2,
+                    wetBulbJuly: 33,
+                    humidity: { winter: 67, summer: 52 },
+                    rainfall: 68,
+                    sunshineHours: 3400
+                },
+                solar: {
+                    ghi: 2080,
+                    ghiSummer: 7.4,
+                    potential: 'Excellent - optimal for rooftop solar'
+                },
+                cooling: {
+                    cdd23: 4920,
+                    cdd18: 6050,
+                    energyIntensity: 170,
+                    peakLoad: 'July: 45 kWh/m²/month (residential)'
+                },
+                uhi: {
+                    type: 'Strong Urban Cool Island (day) / Moderate Heat Island (night)',
+                    dayEffect: -3,
+                    nightEffect: 2.5,
+                    notes: 'Glass towers create shade. Sea breeze mitigates daytime heat. Night UHI ~2°C above desert. Buildings consume 70% of total energy.'
+                },
+                waterEnergy: {
+                    desalination: 'Major consumer',
+                    nexus: 'Energy-water nexus critical for sustainability'
+                },
+                buildingEnergyShare: '75-80%',
+                challenges: [
+                    {
+                        title: '🏙️ Iconic Tower Syndrome',
+                        description: 'Signature skyscrapers (Burj Khalifa, twisted towers, sail-shaped buildings) prioritize aesthetic impact over thermal performance. Complex geometries increase surface-to-volume ratios by 30-60%, multiplying heat gain. Curtain wall systems often lack adequate shading or thermal breaks, resulting in cooling loads exceeding 250 kWh/m²/year.'
+                    },
+                    {
+                        title: '🛍️ Mega-Mall Energy Guzzlers',
+                        description: 'Vast air-conditioned malls (Dubai Mall, Mall of Emirates) represent extreme cooling challenges. Internal loads from lighting, equipment, and crowds combine with massive envelope areas. A single major mall can consume as much energy as 20,000 homes - approximately 150-200 GWh annually.'
+                    },
+                    {
+                        title: '🌊 Artificial Islands & Thermal Mass',
+                        description: 'Palm Jumeirah and World Islands lack natural vegetation and rely on imported soil/materials with low thermal mass. Buildings on reclaimed land experience amplified heat island effects (3-4°C hotter than mainland) due to surrounding water heating and lack of natural cooling corridors.'
+                    },
+                    {
+                        title: '🏗️ Construction Boom Carbon Debt',
+                        description: 'Rapid development means many buildings (40-50% of current stock) were built before 2010 energy codes. These structures have minimal insulation, inefficient single-pane glass, and oversized HVAC systems with poor controls. Retrofitting this legacy stock represents a massive challenge.'
+                    },
+                    {
+                        title: '🎭 Tourism Infrastructure Burden',
+                        description: 'Hotels operate 24/7 cooling, pools, spas, and indoor ski slopes (Mall of Emirates). The tourism sector\'s energy intensity is 3-4x higher than residential per square meter, with cooling representing 70-75% of total hotel energy use. Peak occupancy periods strain grid capacity.'
+                    }
+                ]
+            },
+            'Sharjah': {
+                coords: [25.3463, 55.4209],
+                population: 1800000,
+                area: 2590,
+                density: 695,
+                urbanPercent: 92,
+                climate: {
+                    tempJan: { max: 24, min: 13, mean: 18.5 },
+                    tempJuly: { max: 41, min: 30, mean: 35.5 },
+                    annualMean: 27.8,
+                    wetBulbJuly: 32,
+                    humidity: { winter: 65, summer: 54 },
+                    rainfall: 72,
+                    sunshineHours: 3380
+                },
+                solar: {
+                    ghi: 2070,
+                    ghiSummer: 7.3,
+                    potential: 'Excellent'
+                },
+                cooling: {
+                    cdd23: 4880,
+                    cdd18: 6020,
+                    energyIntensity: 168,
+                    peakLoad: 'July-August peak'
+                },
+                uhi: {
+                    type: 'Moderate UHI effect',
+                    dayEffect: -1,
+                    nightEffect: 2,
+                    notes: 'Dense urban development with limited green space'
+                },
+                waterEnergy: {
+                    desalination: 'Moderate dependency',
+                    nexus: 'Growing infrastructure needs'
+                },
+                buildingEnergyShare: '70-75%',
+                challenges: [
+                    {
+                        title: '🏘️ Dense Mid-Rise Challenge',
+                        description: 'Concentrated apartment blocks (5-15 stories) with minimal setbacks create heat trapping. Buildings shade each other but trap hot air at street level. Poor ventilation design means most units rely entirely on mechanical cooling with no natural airflow, increasing energy use by 20-30%.'
+                    },
+                    {
+                        title: '🏛️ Heritage vs. Efficiency Conflict',
+                        description: 'Traditional architecture preservation conflicts with modern energy standards. Restored souqs and heritage buildings use solid masonry with high thermal mass but lack modern insulation. Retrofitting historic structures without compromising authenticity presents unique challenges and often results in compromised thermal performance.'
+                    },
+                    {
+                        title: '📚 Institutional Energy Burden',
+                        description: 'As UAE\'s cultural capital, Sharjah hosts numerous universities, museums, and government buildings. Large institutional structures with high occupancy and strict comfort requirements demand intensive cooling. Many were built with minimal energy efficiency considerations, consuming 200-300 kWh/m²/year.'
+                    },
+                    {
+                        title: '🚗 Urban Sprawl & Heat Islands',
+                        description: 'Expanding suburban developments lack integrated planning. Wide roads, large parking lots, and minimal shade trees create extensive heat-absorbing surfaces. Surface temperatures in parking areas reach 70°C, radiating heat to adjacent buildings and increasing their cooling loads by 10-15%.'
+                    },
+                    {
+                        title: '💰 Cost-Driven Construction',
+                        description: 'Budget constraints lead to value-engineered buildings with minimal envelope performance. Thin walls, basic windows, and economy-grade insulation become permanent energy liabilities requiring decades of excessive cooling. These buildings often have 40-60% higher energy consumption than code-compliant structures.'
+                    }
+                ]
+            },
+            'Ajman': {
+                coords: [25.4052, 55.5136],
+                population: 540000,
+                area: 259,
+                density: 2084,
+                urbanPercent: 98,
+                climate: {
+                    tempJan: { max: 24, min: 13, mean: 18.5 },
+                    tempJuly: { max: 40, min: 30, mean: 35 },
+                    annualMean: 27.5,
+                    wetBulbJuly: 32,
+                    humidity: { winter: 66, summer: 55 },
+                    rainfall: 70,
+                    sunshineHours: 3360
+                },
+                solar: {
+                    ghi: 2060,
+                    ghiSummer: 7.2,
+                    potential: 'Very Good'
+                },
+                cooling: {
+                    cdd23: 4820,
+                    cdd18: 5950,
+                    energyIntensity: 165,
+                    peakLoad: 'Summer peak demand high'
+                },
+                uhi: {
+                    type: 'High density UHI',
+                    dayEffect: 0,
+                    nightEffect: 2.5,
+                    notes: 'Smallest emirate, highest density, limited cooling infrastructure'
+                },
+                waterEnergy: {
+                    desalination: 'Dependent on federal supply',
+                    nexus: 'High per-capita consumption'
+                },
+                buildingEnergyShare: '75%',
+                challenges: [
+                    {
+                        title: '🏗️ Highest Density Challenge',
+                        description: 'As UAE\'s smallest and densest emirate, Ajman faces extreme building proximity. Towers literally touch or have <5m separation, eliminating natural ventilation potential and creating thermal canyons where heat has nowhere to escape. This can increase cooling requirements by 25-40% compared to well-spaced buildings.'
+                    },
+                    {
+                        title: '💸 Budget Housing Crisis',
+                        description: 'Predominance of economy apartments with absolute minimum specifications. Single-pane windows, no insulation, exposed concrete, and basic split AC units. Residents face energy bills of 40-50% of rent in summer months, creating energy poverty. Average energy intensity exceeds 180 kWh/m²/year.'
+                    },
+                    {
+                        title: '🏢 Lack of Green Infrastructure',
+                        description: 'Minimal parks or vegetation due to space constraints. Urban coverage is 98% hard surfaces (concrete, asphalt). Zero natural cooling mechanisms or shade corridors. This amplifies UHI effects by 3-4°C and forces mechanical cooling even during milder months when passive strategies could work.'
+                    },
+                    {
+                        title: '⚡ Grid Stress Points',
+                        description: 'High-density buildings on limited infrastructure create peak demand spikes. When everyone runs AC simultaneously (4-8 PM), localized grid strain occurs. This forces utilities to over-provision capacity, increasing system costs. Summer peak loads can reach 400-500 W/m² of built area.'
+                    },
+                    {
+                        title: '🌊 Coastal Humidity Amplification',
+                        description: 'Beachfront towers face dual challenge: intense solar exposure plus high humidity from sea. Wet-bulb temperatures regularly exceed 32°C, making outdoor spaces unusable and driving 100% reliance on air conditioning. Dehumidification adds 20-30% to cooling energy compared to dry climates.'
+                    }
+                ]
+            },
+            'Umm Al Quwain': {
+                coords: [25.5647, 55.5552],
+                population: 85000,
+                area: 777,
+                density: 109,
+                urbanPercent: 75,
+                climate: {
+                    tempJan: { max: 24, min: 13, mean: 18.5 },
+                    tempJuly: { max: 40, min: 29, mean: 34.5 },
+                    annualMean: 27.3,
+                    wetBulbJuly: 31,
+                    humidity: { winter: 67, summer: 53 },
+                    rainfall: 68,
+                    sunshineHours: 3340
+                },
+                solar: {
+                    ghi: 2050,
+                    ghiSummer: 7.1,
+                    potential: 'Very Good'
+                },
+                cooling: {
+                    cdd23: 4750,
+                    cdd18: 5880,
+                    energyIntensity: 160,
+                    peakLoad: 'Lower than major cities'
+                },
+                uhi: {
+                    type: 'Minimal UHI',
+                    dayEffect: 0,
+                    nightEffect: 1,
+                    notes: 'Least populated, more natural areas, coastal cooling'
+                },
+                waterEnergy: {
+                    desalination: 'Low dependency',
+                    nexus: 'Emerging development'
+                },
+                buildingEnergyShare: '65-70%',
+                challenges: [
+                    {
+                        title: '🏘️ Aging Building Stock',
+                        description: 'Older construction (pre-2000) dominates. These buildings predate energy codes entirely – zero insulation, single-glazed windows, no shading devices. Retrofitting scattered low-rise buildings is economically challenging. Energy consumption can be 60-80% higher than modern equivalents.'
+                    },
+                    {
+                        title: '🏗️ Development Uncertainty',
+                        description: 'Sporadic development means inconsistent building standards. Mix of older villas and newer apartments without cohesive planning. No district cooling infrastructure, forcing each building to have individual (often oversized) cooling systems that operate at 40-60% efficiency.'
+                    },
+                    {
+                        title: '🌳 Limited Urban Services',
+                        description: 'Smallest population means limited municipal resources for tree planting, cool pavement programs, or green infrastructure. Streets lack shade, increasing ambient temperatures by 3-5°C and making walking/cycling impossible for 6+ months annually. This forces 100% vehicle dependency, further increasing energy use.'
+                    },
+                    {
+                        title: '💧 Water Infrastructure Gaps',
+                        description: 'Limited desalination capacity restricts landscape irrigation options. Buildings compensate with more AC instead of using evaporative cooling or green walls. This creates vicious cycle of energy dependence. Per capita water consumption is among UAE\'s highest relative to infrastructure capacity.'
+                    },
+                    {
+                        title: '📊 Awareness & Capacity',
+                        description: 'Smaller emirate means fewer energy efficiency programs, limited building inspections, and less technical expertise. Property owners lack information on cost-effective upgrades like LED lighting, smart thermostats, or window films. This perpetuates inefficient building operation.'
+                    }
+                ]
+            },
+            'Ras Al Khaimah': {
+                coords: [25.7896, 55.9433],
+                population: 416000,
+                area: 2486,
+                density: 167,
+                urbanPercent: 80,
+                climate: {
+                    tempJan: { max: 23, min: 12, mean: 17.5 },
+                    tempJuly: { max: 41, min: 29, mean: 35 },
+                    annualMean: 27.0,
+                    wetBulbJuly: 31,
+                    humidity: { winter: 65, summer: 50 },
+                    rainfall: 95,
+                    sunshineHours: 3300
+                },
+                solar: {
+                    ghi: 2040,
+                    ghiSummer: 7.0,
+                    potential: 'Very Good - mountainous terrain affects distribution'
+                },
+                cooling: {
+                    cdd23: 4680,
+                    cdd18: 5810,
+                    energyIntensity: 158,
+                    peakLoad: 'Moderate summer peaks'
+                },
+                uhi: {
+                    type: 'Variable - mountain influence',
+                    dayEffect: -1,
+                    nightEffect: 1.5,
+                    notes: 'Hajar mountains provide cooler microclimates. Higher rainfall than other emirates.'
+                },
+                waterEnergy: {
+                    desalination: 'Moderate',
+                    nexus: 'Mountain aquifers supplementary'
+                },
+                buildingEnergyShare: '65-70%',
+                challenges: [
+                    {
+                        title: '🏔️ Mountain-Plain Thermal Divide',
+                        description: 'Buildings in mountain foothills could leverage natural cooling but instead use conventional designs. Failure to utilize elevation, natural ventilation, and cooler microclimates. Coastal developments ignore sea breezes, using sealed glass boxes instead of climate-responsive design. This wastes potential 20-30% energy savings.'
+                    },
+                    {
+                        title: '🏭 Industrial Mixed-Use Zones',
+                        description: 'Proximity of residential areas to cement factories, quarries, and industrial zones. Heat from industrial processes raises ambient temperatures by 2-4°C. Dust and pollution coat building surfaces, reducing solar reflectance by 30-50% and increasing cooling loads by 10-15%.'
+                    },
+                    {
+                        title: '🏗️ Tourism Development Pressure',
+                        description: 'New hotel and resort projects prioritize luxury amenities over efficiency. Large glass areas for views, multiple pools, indoor-outdoor restaurants (requiring massive AC to handle open transitions), and energy-intensive recreational facilities. Tourism buildings consume 250-350 kWh/m²/year.'
+                    },
+                    {
+                        title: '🌾 Agricultural Transition',
+                        description: 'Former agricultural areas being converted to residential without preserving existing vegetation. Date palm groves that provided natural cooling are replaced with concrete, eliminating evaporative cooling benefits and increasing surface temperatures by 8-12°C. Loss of agricultural shade increases cooling loads in adjacent buildings by 15-20%.'
+                    },
+                    {
+                        title: '⚡ Decentralized Infrastructure',
+                        description: 'Scattered development means no district cooling potential. Each building cluster requires dedicated chillers, reducing efficiency by 30-40% vs centralized systems. Higher rainfall creates humidity challenges – buildings need both cooling and dehumidification, increasing energy consumption by 20-30% vs dry heat.'
+                    }
+                ]
+            },
+            'Fujairah': {
+                coords: [25.1288, 56.3265],
+                population: 270000,
+                area: 1580,
+                density: 171,
+                urbanPercent: 78,
+                climate: {
+                    tempJan: { max: 25, min: 14, mean: 19.5 },
+                    tempJuly: { max: 38, min: 29, mean: 33.5 },
+                    annualMean: 27.8,
+                    wetBulbJuly: 30,
+                    humidity: { winter: 64, summer: 58 },
+                    rainfall: 120,
+                    sunshineHours: 3280
+                },
+                solar: {
+                    ghi: 1980,
+                    ghiSummer: 6.8,
+                    potential: 'Good - cloud cover reduces potential slightly'
+                },
+                cooling: {
+                    cdd23: 4420,
+                    cdd18: 5550,
+                    energyIntensity: 150,
+                    peakLoad: 'Lower than western emirates'
+                },
+                uhi: {
+                    type: 'Low UHI - maritime climate',
+                    dayEffect: -2,
+                    nightEffect: 1,
+                    notes: 'East coast, Gulf of Oman. Mountains block hot desert winds. Highest rainfall in UAE.'
+                },
+                waterEnergy: {
+                    desalination: 'Strategic port location',
+                    nexus: 'Marine cooling advantage'
+                },
+                buildingEnergyShare: '68-72%',
+                challenges: [
+                    {
+                        title: '🏖️ East Coast Humidity Challenge',
+                        description: 'Gulf of Oman maritime climate creates year-round high humidity (60-70%). Buildings must simultaneously cool AND dehumidify, requiring 25-35% more energy than equivalent west coast buildings. Mold and condensation issues force continuous AC operation even at moderate temperatures, preventing any free-cooling opportunities.'
+                    },
+                    {
+                        title: '🏔️ Terrain Complexity',
+                        description: 'Buildings on hillsides face unique challenges. South-facing slopes receive intense solar exposure with 30-40% higher heat gain. Topography blocks breezes. Construction on steep grades often uses exposed foundations and cantilevers that create thermal bridges, allowing heat transfer through structure and increasing cooling loads by 15-25%.'
+                    },
+                    {
+                        title: '⛵ Port-Industrial Integration',
+                        description: 'Major port operations generate heat and restrict urban cooling strategies. Containerized areas create vast heat-absorbing surfaces. Port-adjacent residential buildings suffer from reflected heat and limited ventilation due to security requirements. Industrial heat plumes can raise local temperatures by 2-3°C.'
+                    },
+                    {
+                        title: '☁️ Cloud Cover Paradox',
+                        description: 'Higher cloud cover (reducing solar gain 10-15%) seems beneficial but traps longwave radiation at night, preventing radiative cooling. Buildings stay warm 24/7, extending AC runtime by 2-3 hours daily. Less solar potential means fewer options for on-site renewable energy to offset cooling loads.'
+                    },
+                    {
+                        title: '🌊 Coastal Corrosion & Maintenance',
+                        description: 'High humidity and salt air accelerate building deterioration. AC coils corrode faster (3-5 year lifespan vs 8-10 years inland), requiring frequent replacement at high cost. Envelope degradation (failed sealants, corroded fasteners) creates air leakage that increases cooling loads 15-25% over building lifetime.'
+                    }
+                ]
+            }
+        };
+
+        // Initialize map
+        const map = L.map('map', {
+            center: [24.5, 54.5],
+            zoom: 7,
+            minZoom: 6,
+            maxZoom: 10
+        });
+
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Color scale for population density
+        function getColor(density) {
+            return density > 2000 ? '#8c0000' :
+                   density > 900  ? '#d32f2f' :
+                   density > 500  ? '#f57c00' :
+                   density > 200  ? '#fbc02d' :
+                   density > 100  ? '#9ccc65' :
+                                    '#66bb6a';
+        }
+
+        // Create markers and popups for each emirate
+        Object.entries(emiratesData).forEach(([name, data]) => {
+            const color = getColor(data.density);
+            
+            const marker = L.circleMarker(data.coords, {
+                radius: Math.sqrt(data.population) / 80,
+                fillColor: color,
+                color: '#fff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.7
+            }).addTo(map);
+
+            marker.bindPopup(`
+                <div class="popup-title">${name}</div>
+                <strong>Population:</strong> ${data.population.toLocaleString()}<br>
+                <strong>Density:</strong> ${data.density} people/km²<br>
+                <strong>July Mean Temp:</strong> ${data.climate.tempJuly.mean}°C<br>
+                <strong>Cooling Load:</strong> ${data.cooling.energyIntensity} kWh/m²/yr<br>
+                <a href="#" class="popup-link" onclick="showDetails('${name}'); return false;">
+                    View Detailed Data
+                </a>
+            `);
+
+            marker.on('click', function() {
+                showDetails(name);
+            });
+        });
+
+        // Add legend
+        const legend = L.control({ position: 'bottomright' });
+        legend.onAdd = function(map) {
+            const div = L.DomUtil.create('div', 'legend');
+            div.innerHTML = '<h4>Population Density<br>(people/km²)</h4>';
+            const grades = [0, 100, 200, 500, 900, 2000];
+            const labels = ['<100', '100-200', '200-500', '500-900', '900-2000', '>2000'];
+            
+            for (let i = 0; i < grades.length; i++) {
+                div.innerHTML += `
+                    <div class="legend-item">
+                        <div class="legend-color" style="background:${getColor(grades[i] + 1)}"></div>
+                        <span>${labels[i]}</span>
+                    </div>
+                `;
+            }
+            return div;
+        };
+        legend.addTo(map);
+
+        let currentEmirate = null;
+        let currentPage = 1;
+
+        // Function to show detailed data with page navigation
+        function showDetails(emirateName, page = 1) {
+            currentEmirate = emirateName;
+            currentPage = page;
+            const data = emiratesData[emirateName];
+            
+            const page1Content = `
+                <div class="info-panel">
+                    <h2>${emirateName} Emirate - Climate & Urban Data</h2>
+                    
+                    <div class="nav-buttons">
+                        <button class="nav-btn ${page === 1 ? 'active' : ''}" onclick="showDetails('${emirateName}', 1)">
+                            📊 Climate Data
+                        </button>
+                        <button class="nav-btn ${page === 2 ? 'active' : ''}" onclick="showDetails('${emirateName}', 2)">
+                            ⚠️ Heat Challenges
+                        </button>
+                    </div>
+
+                    <div class="page-content ${page === 1 ? 'active' : ''}">
+                        <div class="info-box">
+                            <strong>📍 Location:</strong> ${data.coords[0].toFixed(2)}°N, ${data.coords[1].toFixed(2)}°E<br>
+                            <strong>👥 Population:</strong> ${data.population.toLocaleString()} (${data.urbanPercent}% urban)<br>
+                            <strong>📏 Area:</strong> ${data.area.toLocaleString()} km²<br>
+                            <strong>👤 Density:</strong> ${data.density} people/km²
+                        </div>
+
+                        <h3>🌡️ Temperature Data</h3>
+                        <div class="data-grid">
+                            <div class="data-card">
+                                <strong>January (Winter)</strong>
+                                <div class="value">${data.climate.tempJan.mean}°C</div>
+                                <div class="unit">Max: ${data.climate.tempJan.max}°C | Min: ${data.climate.tempJan.min}°C</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>July (Summer Peak)</strong>
+                                <div class="value">${data.climate.tempJuly.mean}°C</div>
+                                <div class="unit">Max: ${data.climate.tempJuly.max}°C | Min: ${data.climate.tempJuly.min}°C</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>Annual Mean</strong>
+                                <div class="value">${data.climate.annualMean}°C</div>
+                                <div class="unit">Year-round average</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>July Wet-Bulb</strong>
+                                <div class="value">${data.climate.wetBulbJuly}°C</div>
+                                <div class="unit">Heat stress indicator</div>
+                            </div>
+                        </div>
+
+                        <div class="warning-box">
+                            <strong>⚠️ Heat Stress:</strong> Wet-bulb temperatures above 31°C indicate high heat stress. 
+                            Coastal areas experience higher humidity, increasing apparent temperature and AC demand.
+                            In July 2024, Dubai recorded 'feel-like' temperatures of 62°C.
+                        </div>
+
+                        <h3>💧 Humidity & Precipitation</h3>
+                        <div class="data-grid">
+                            <div class="data-card">
+                                <strong>Winter Humidity</strong>
+                                <div class="value">${data.climate.humidity.winter}%</div>
+                                <div class="unit">Dec-Mar average</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>Summer Humidity</strong>
+                                <div class="value">${data.climate.humidity.summer}%</div>
+                                <div class="unit">Jun-Sep average</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>Annual Rainfall</strong>
+                                <div class="value">${data.climate.rainfall}</div>
+                                <div class="unit">mm/year</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>Sunshine Hours</strong>
+                                <div class="value">${data.climate.sunshineHours}</div>
+                                <div class="unit">hours/year</div>
+                            </div>
+                        </div>
+
+                        <h3>☀️ Solar Radiation (GHI)</h3>
+                        <div class="data-grid">
+                            <div class="data-card">
+                                <strong>Annual GHI</strong>
+                                <div class="value">${data.solar.ghi}</div>
+                                <div class="unit">kWh/m²/year</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>Summer Daily GHI</strong>
+                                <div class="value">${data.solar.ghiSummer}</div>
+                                <div class="unit">kWh/m²/day</div>
+                            </div>
+                        </div>
+                        <div class="info-box">
+                            <strong>🔆 Solar Potential:</strong> ${data.solar.potential}<br>
+                            UAE ranks among the world's highest for solar irradiance, making rooftop solar highly viable 
+                            for offsetting cooling loads and reducing grid demand.
+                        </div>
+
+                        <h3>❄️ Cooling Demand</h3>
+                        <div class="data-grid">
+                            <div class="data-card">
+                                <strong>CDD (Base 23°C)</strong>
+                                <div class="value">${data.cooling.cdd23}</div>
+                                <div class="unit">degree-days/year</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>CDD (Base 18°C)</strong>
+                                <div class="value">${data.cooling.cdd18}</div>
+                                <div class="unit">degree-days/year</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>Building Energy</strong>
+                                <div class="value">${data.cooling.energyIntensity}</div>
+                                <div class="unit">kWh/m²/year</div>
+                            </div>
+                        </div>
+                        <div class="month-data">
+                            <strong>Peak Load Pattern:</strong> ${data.cooling.peakLoad}<br>
+                            <em>Note: Buildings account for ~70% of total energy consumption in UAE cities, 
+                            with cooling representing the dominant load during 6+ months annually.</em>
+                        </div>
+
+                        <h3>🏙️ Urban Heat Island Effect</h3>
+                        <div class="warning-box">
+                            <strong>UHI Type:</strong> ${data.uhi.type}<br>
+                            <strong>Daytime Effect:</strong> ${data.uhi.dayEffect > 0 ? '+' : ''}${data.uhi.dayEffect}°C 
+                            (urban vs. rural baseline)<br>
+                            <strong>Nighttime Effect:</strong> +${data.uhi.nightEffect}°C<br>
+                            <br>
+                            <strong>📝 Notes:</strong> ${data.uhi.notes}
+                        </div>
+                        
+                        <div class="info-box">
+                            <strong>🌴 Key Finding:</strong> UAE cities exhibit unique "Urban Cool Island" effects during 
+                            daytime due to building shade and high-albedo surfaces, while surrounding desert heats rapidly. 
+                            However, nighttime UHI persists as buildings release stored heat. Mangrove forests provide 
+                            significant natural cooling (~5°C cooler than built areas).
+                        </div>
+
+                        <h3>💧 Water-Energy Nexus</h3>
+                        <div class="data-grid">
+                            <div class="data-card">
+                                <strong>Desalination Status</strong>
+                                <div class="value" style="font-size: 14px;">${data.waterEnergy.desalination}</div>
+                            </div>
+                            <div class="data-card">
+                                <strong>Nexus Intensity</strong>
+                                <div class="value" style="font-size: 14px;">${data.waterEnergy.nexus}</div>
+                            </div>
+                        </div>
+                        <div class="info-box">
+                            <strong>⚡💧 Critical Connection:</strong> Desalination plants consume massive energy 
+                            (~4 kWh/m³), while cooling towers require significant water. The circular dependency 
+                            creates vulnerability in hot climates. UAE is investing in renewable-powered desalination 
+                            to break this cycle.
+                        </div>
+
+                        <div class="alert-box" onclick="showDetails('${emirateName}', 2)">
+                            <strong>🚨 Critical: Architectural Heat Stress Challenges</strong>
+                            <p>Buildings in ${emirateName} consume ${data.buildingEnergyShare} of total energy, with 65-70% 
+                            dedicated to air conditioning.</p>
+                            <p style="margin-top: 8px; font-weight: bold;">👉 Click here or use the "Heat Challenges" button above 
+                            to view detailed architectural challenges facing this emirate.</p>
+                        </div>
+
+                        <h3>📊 Key Insights & Recommendations</h3>
+                        <div class="info-box">
+                            <strong>Priority Actions for ${emirateName}:</strong><br>
+                            • Implement aggressive building codes for new construction (high R-value, cool roofs)<br>
+                            • Retrofit existing buildings with improved insulation and efficient HVAC<br>
+                            • Expand rooftop solar to offset cooling loads during peak demand<br>
+                            • Increase urban greenery and cool pavements to mitigate UHI<br>
+                            • Deploy district cooling systems for dense developments<br>
+                            • Integrate battery storage to shift cooling loads to off-peak hours<br>
+                            • Preserve and expand coastal mangroves for natural cooling effects
+                        </div>
+
+                        <div class="warning-box">
+                            <strong>⚡ Climate Outlook:</strong> Projections indicate cooling demand will increase 
+                            +10% by 2030 and +40% by 2050 compared to 2020 baseline, driven by rising temperatures 
+                            and urban expansion. Without intervention, energy consumption for cooling could double 
+                            every 30 years.
+                        </div>
+                    </div>
+
+                    <div class="page-content ${page === 2 ? 'active' : ''}">
+                        <div class="warning-box">
+                            <strong>🏗️ Building Energy Burden:</strong><br>
+                            Buildings in ${emirateName} account for <strong>${data.buildingEnergyShare}</strong> of total energy consumption, 
+                            with <strong>65-70%</strong> dedicated solely to air conditioning. The region's buildings suffer from 
+                            massive solar heat gain due to conventional design, requiring constant cooling.
+                        </div>
+
+                        <div class="info-box">
+                            <strong>⚠️ The Challenge:</strong> Rapid urbanization and tourism have expanded cityscapes with high 
+                            carbon footprints. Every poorly designed building pumps extra CO₂ into the atmosphere and worsens 
+                            urban heat. Global climate change increases regional heatwaves and water stress, making energy-intensive 
+                            cooling systems even more burdensome on resources.
+                        </div>
+
+                        <h3>🏗️ Major Architectural Challenges</h3>
+                        
+                        ${data.challenges.map(challenge => `
+                            <div class="challenge-item">
+                                <h4>${challenge.title}</h4>
+                                <p>${challenge.description}</p>
+                            </div>
+                        `).join('')}
+
+                        <div class="warning-box" style="margin-top: 30px;">
+                            <strong>💡 Path Forward:</strong><br>
+                            Addressing these challenges requires integrated action:<br><br>
+                            • <strong>Policy:</strong> Enforce stringent building energy codes and retrofit mandates<br>
+                            • <strong>Design:</strong> Climate-responsive architecture with passive cooling strategies<br>
+                            • <strong>Technology:</strong> High-performance envelopes, smart HVAC, renewable integration<br>
+                            • <strong>Urban Planning:</strong> Green corridors, cool surfaces, district cooling networks<br>
+                            • <strong>Behavior:</strong> Awareness campaigns on energy conservation and thermal comfort standards
+                        </div>
+
+                        <div class="alert-box" onclick="showDetails('${emirateName}', 1)" style="background: #d1ecf1; border-left-color: #17a2b8;">
+                            <strong>📊 View Climate & Energy Data</strong>
+                            <p>Click here or use the "Climate Data" button above to return to detailed climate metrics, 
+                            cooling demands, and urban heat island analysis for ${emirateName}.</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const popup = L.popup({
+                maxWidth: 650,
+                maxHeight: 600,
+                className: 'detailed-popup'
+            })
+            .setLatLng(data.coords)
+            .setContent(page1Content)
+            .openOn(map);
+        }
+
+        // Add scale
+        L.control.scale({ imperial: false, metric: true }).addTo(map);
+
+        // Initial popup hint
+        setTimeout(() => {
+            L.popup()
+                .setLatLng([24.5, 54.5])
+                .setContent('<strong>👆 Click on any emirate marker</strong><br>to view detailed climate and urban heat data')
+                .openOn(map);
+        }, 1000);
+    </script>
+</body>
+</html>
